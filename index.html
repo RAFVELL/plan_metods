@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интерактивные методы планирования</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+    background: #f8faff; display: flex; flex-direction: column;
+    align-items: center; min-height: 100vh; padding: 2rem 1rem;
+    color: #1e2b3c;
+  }
+  .container {
+    max-width: 1200px; width: 100%; background: white;
+    border-radius: 2rem; box-shadow: 0 20px 40px rgba(0,20,50,0.08);
+    padding: 2rem 2rem 2.5rem;
+  }
+  h1 { font-size: 2rem; font-weight: 600; color: #0b2b4b; margin-bottom: 0.4rem; }
+  .subhead {
+    color: #516f8b; font-size: 1.05rem; margin-bottom: 1.5rem;
+    border-left: 5px solid #b3d4ff; padding-left: 1.2rem; line-height: 1.4;
+  }
+
+  /* ===== Вкладки ===== */
+  .tabs-nav {
+    display: flex; flex-wrap: wrap; gap: 0.5rem;
+    border-bottom: 2px solid #e2ecfe; padding-bottom: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+  .tab-btn {
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    padding: 0.6rem 1.1rem; border-radius: 100px;
+    font-size: 0.85rem; font-weight: 500; color: #1e3b5c;
+    cursor: pointer; transition: all 0.2s; white-space: nowrap;
+  }
+  .tab-btn:hover { background: #e6f0ff; border-color: #8bb9fe; }
+  .tab-btn.active {
+    background: #0b2b4b; color: white; border-color: #0b2b4b;
+    box-shadow: 0 4px 10px rgba(11,43,75,0.2);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ===== Общие стили ===== */
+  .method-header {
+    display: flex; align-items: center; gap: 0.75rem;
+    margin-bottom: 1rem; flex-wrap: wrap;
+  }
+  .method-header h2 { font-size: 1.4rem; font-weight: 600; color: #0b2b4b; }
+  .method-badge {
+    background: #e6f0ff; color: #1e4b7a; padding: 0.25rem 0.9rem;
+    border-radius: 100px; font-size: 0.75rem; font-weight: 500;
+  }
+  .method-desc {
+    color: #3d5a78; font-size: 0.9rem; line-height: 1.55;
+    margin-bottom: 1.25rem; background: #f9fcff; padding: 0.9rem 1.1rem;
+    border-radius: 1rem; border-left: 4px solid #b3d4ff;
+  }
+
+  .field-group { margin-bottom: 1rem; }
+  .field-group label {
+    display: block; font-size: 0.85rem; font-weight: 600;
+    color: #1e3b5c; margin-bottom: 0.35rem;
+  }
+  .field-group textarea, .field-group input[type="text"] {
+    width: 100%; border: 1.5px solid #d9e9fc; border-radius: 0.8rem;
+    padding: 0.7rem 0.9rem; font-family: inherit; font-size: 0.9rem;
+    color: #1e2e44; background: #fcfdff; resize: vertical;
+    transition: border 0.2s, box-shadow 0.2s;
+  }
+  .field-group textarea:focus, .field-group input[type="text"]:focus {
+    outline: none; border-color: #3b7de0;
+    box-shadow: 0 0 0 3px rgba(59,125,224,0.15);
+  }
+  .field-group textarea { min-height: 70px; }
+
+  /* ===== Квадрат Декарта ===== */
+  .descartes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .descartes-card {
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    border-radius: 1rem; padding: 1rem;
+  }
+  .descartes-card h4 {
+    font-size: 0.8rem; font-weight: 700; color: #0b2b4b;
+    text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 0.5rem;
+  }
+  .descartes-card textarea {
+    width: 100%; border: 1.5px solid #cfe0f8; border-radius: 0.7rem;
+    padding: 0.6rem; font-family: inherit; font-size: 0.85rem;
+    min-height: 90px; resize: vertical; background: white;
+  }
+  .descartes-card textarea:focus {
+    outline: none; border-color: #3b7de0;
+    box-shadow: 0 0 0 3px rgba(59,125,224,0.12);
+  }
+  .descartes-card.plus { border-left: 4px solid #4caf7a; }
+  .descartes-card.minus { border-left: 4px solid #e0715a; }
+
+  /* ===== SMART ===== */
+  .smart-criteria { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+  .smart-badge {
+    display: flex; align-items: center; gap: 0.4rem;
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    border-radius: 100px; padding: 0.35rem 0.85rem;
+    font-size: 0.8rem; font-weight: 500; color: #1e3b5c;
+  }
+  .smart-badge .dot {
+    width: 0.9rem; height: 0.9rem; border-radius: 50%;
+    background: #d9e9fc; transition: background 0.2s;
+  }
+  .smart-badge.ok .dot { background: #4caf7a; }
+  .smart-result {
+    margin-top: 0.75rem; padding: 0.7rem 1rem; border-radius: 0.8rem;
+    font-size: 0.88rem; font-weight: 500; background: #f4f9ff;
+    color: #1e4b7a; border: 1.5px solid #d9e9fc;
+  }
+  .smart-result.complete { background: #e8f8ef; border-color: #b7dfc5; color: #1c5e3a; }
+
+  /* ===== Матрица Эйзенхауэра ===== */
+  .eisenhower-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  .eisenhower-quadrant {
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    border-radius: 1rem; padding: 0.9rem; min-height: 150px;
+    display: flex; flex-direction: column;
+  }
+  .eisenhower-quadrant h4 {
+    font-size: 0.78rem; font-weight: 700; color: #0b2b4b;
+    text-transform: uppercase; margin-bottom: 0.5rem;
+    display: flex; align-items: center; gap: 0.4rem;
+  }
+  .eisenhower-quadrant.important-urgent { border-left: 4px solid #e0715a; }
+  .eisenhower-quadrant.important-noturgent { border-left: 4px solid #4caf7a; }
+  .eisenhower-quadrant.notimportant-urgent { border-left: 4px solid #f0b45a; }
+  .eisenhower-quadrant.notimportant-noturgent { border-left: 4px solid #9aa9bb; }
+  .task-list { list-style: none; flex: 1; margin-bottom: 0.5rem; }
+  .task-list li {
+    display: flex; align-items: center; justify-content: space-between;
+    background: white; border: 1px solid #e2ecfe; border-radius: 0.6rem;
+    padding: 0.4rem 0.6rem; font-size: 0.82rem; margin-bottom: 0.35rem;
+    gap: 0.4rem;
+  }
+  .task-list li span { flex: 1; word-break: break-word; }
+  .task-list button {
+    background: none; border: none; color: #e0715a; cursor: pointer;
+    font-size: 1rem; line-height: 1; padding: 0 0.2rem; font-weight: 700;
+  }
+  .add-task-row { display: flex; gap: 0.4rem; }
+  .add-task-row input {
+    flex: 1; border: 1.5px solid #d9e9fc; border-radius: 0.6rem;
+    padding: 0.4rem 0.6rem; font-size: 0.82rem; background: white;
+  }
+  .add-task-row input:focus { outline: none; border-color: #3b7de0; }
+  .add-task-row button {
+    background: #0b2b4b; color: white; border: none;
+    border-radius: 0.6rem; padding: 0.4rem 0.8rem;
+    font-size: 0.82rem; font-weight: 500; cursor: pointer;
+  }
+  .add-task-row button:hover { background: #123a5e; }
+
+  /* ===== Колесо баланса ===== */
+  .wheel-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: center; }
+  .wheel-sliders { display: grid; gap: 0.55rem; }
+  .wheel-slider-row {
+    display: grid; grid-template-columns: 110px 1fr 40px;
+    align-items: center; gap: 0.6rem;
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    border-radius: 0.7rem; padding: 0.4rem 0.7rem;
+  }
+  .wheel-slider-row label { font-size: 0.8rem; font-weight: 500; color: #1e3b5c; }
+  .wheel-slider-row input[type="range"] { width: 100%; accent-color: #3b7de0; }
+  .wheel-slider-row .val {
+    font-size: 0.85rem; font-weight: 700; color: #0b2b4b; text-align: right;
+  }
+  #wheelSvg { width: 100%; max-width: 420px; margin: 0 auto; display: block; }
+
+  /* ===== OKR ===== */
+  .okr-kr-row { display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.5rem; }
+  .okr-kr-row .kr-num {
+    background: #0b2b4b; color: white; width: 1.5rem; height: 1.5rem;
+    border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 0.75rem; font-weight: 600;
+    flex-shrink: 0; margin-top: 0.5rem;
+  }
+  .okr-kr-row input {
+    flex: 1; border: 1.5px solid #d9e9fc; border-radius: 0.7rem;
+    padding: 0.55rem 0.75rem; font-family: inherit;
+    font-size: 0.88rem; background: #fcfdff;
+  }
+  .okr-kr-row input:focus {
+    outline: none; border-color: #3b7de0;
+    box-shadow: 0 0 0 3px rgba(59,125,224,0.12);
+  }
+
+  /* ===== Метод 64 клеток ===== */
+  .mandala-outer {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem;
+    max-width: 720px; margin: 0 auto 1rem;
+  }
+  .mandala-box {
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    border-radius: 0.8rem; padding: 0.4rem;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+  }
+  .mandala-cell {
+    background: white; border: 1px solid #e2ecfe; border-radius: 0.4rem;
+    min-height: 34px; display: flex; align-items: center;
+    justify-content: center; text-align: center;
+    font-size: 0.68rem; line-height: 1.15; padding: 0.15rem;
+    color: #1e2e44; overflow: hidden; word-break: break-word;
+    cursor: pointer; transition: border 0.15s, background 0.15s;
+  }
+  .mandala-cell:hover { border-color: #8bb9fe; background: #fcfdff; }
+  .mandala-cell.center-goal {
+    background: #0b2b4b; color: white; font-weight: 600;
+    font-size: 0.72rem; border: none;
+  }
+  .mandala-box.center-box { background: #e6f0ff; border-color: #b3d4ff; }
+
+  /* ===== Таблица Харады ===== */
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.2rem;
+    padding: 0.6rem 1rem; background: #f4f9ff; border-radius: 100px;
+    justify-content: center; border: 1px solid #d9e9fc;
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 0.5rem;
+    font-size: 0.8rem; font-weight: 500; color: #1e3b5c;
+  }
+  .legend-color { width: 1rem; height: 1rem; border-radius: 0.3rem; border: 1px solid rgba(0,0,0,0.1); }
+  .harada-grid {
+    display: grid; grid-template-columns: repeat(9, 1fr);
+    grid-template-rows: repeat(9, minmax(85px, auto)); gap: 5px;
+    margin-bottom: 1rem;
+  }
+  .cell {
+    background: #fff; border-radius: 0.8rem; padding: 0.5rem 0.4rem;
+    border: 1.5px solid #e2ecfe; font-size: 0.78rem; line-height: 1.3;
+    color: #1e2e44; word-break: break-word; overflow-y: auto;
+    max-height: 120px; cursor: text; transition: border 0.2s, box-shadow 0.2s;
+    display: flex; flex-direction: column;
+  }
+  .cell:hover { border-color: #8bb9fe; box-shadow: 0 4px 10px rgba(67,128,244,0.08); }
+  .cell:focus { outline: none; border-color: #3b7de0; box-shadow: 0 0 0 3px rgba(59,125,224,0.2); }
+  .cell-center {
+    background: #0b2b4b; color: white; border: none; font-weight: 500;
+    justify-content: center; align-items: center; text-align: center;
+  }
+  .cell-center:hover { background: #123a5e; border: none; }
+  .cell-center:focus { background: #0f3555; border: 2px solid #9ac7ff; }
+  .health { background: #e3f2e8; border-color: #b7dfc5; }
+  .career { background: #e1ecfe; border-color: #b7d0f0; }
+  .finance { background: #fef6e0; border-color: #f5e0a8; }
+  .relationships { background: #fde8f0; border-color: #f7c7da; }
+  .growth { background: #ede3fc; border-color: #d4bff0; }
+  .leisure { background: #fef0e0; border-color: #fad6b3; }
+  .social { background: #dff1fc; border-color: #b7d9f0; }
+  .cell-label {
+    font-size: 0.6rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.03em; color: #4e6580; opacity: 0.7; margin-bottom: 0.15rem;
+  }
+  .cell-center .cell-label { color: #aac9f0; opacity: 0.9; }
+  .cell-content { outline: none; min-height: 1.3em; width: 100%; flex: 1; }
+  .cell-center .cell-content { color: white; }
+
+  /* ===== 12 недель в году ===== */
+  .w12-week-table {
+    width: 100%; border-collapse: separate; border-spacing: 0 0.4rem;
+    margin-bottom: 1.2rem;
+  }
+  .w12-week-table th {
+    text-align: left; font-size: 0.75rem; font-weight: 700;
+    color: #4e6580; text-transform: uppercase; letter-spacing: 0.03em;
+    padding: 0 0.6rem 0.3rem;
+  }
+  .w12-week-table td {
+    background: #f4f9ff; border: 1.5px solid #d9e9fc;
+    padding: 0.5rem 0.6rem; vertical-align: middle;
+  }
+  .w12-week-table tr td:first-child {
+    border-radius: 0.7rem 0 0 0.7rem;
+    font-weight: 700; color: #0b2b4b; font-size: 0.85rem;
+    text-align: center; width: 60px;
+  }
+  .w12-week-table tr td:last-child {
+    border-radius: 0 0.7rem 0.7rem 0;
+  }
+  .w12-week-table input[type="text"] {
+    width: 100%; border: 1px solid #cfe0f8; border-radius: 0.5rem;
+    padding: 0.35rem 0.5rem; font-family: inherit; font-size: 0.82rem;
+    background: white;
+  }
+  .w12-week-table input[type="text"]:focus {
+    outline: none; border-color: #3b7de0;
+    box-shadow: 0 0 0 2px rgba(59,125,224,0.12);
+  }
+  .w12-check {
+    width: 1.1rem; height: 1.1rem; accent-color: #4caf7a; cursor: pointer;
+  }
+  .w12-progress-wrap {
+    background: #e2ecfe; border-radius: 100px; height: 1.2rem;
+    overflow: hidden; margin: 0.6rem 0 1.2rem; position: relative;
+  }
+  .w12-progress-bar {
+    height: 100%; background: linear-gradient(90deg, #4caf7a, #3b7de0);
+    width: 0%; transition: width 0.3s; border-radius: 100px;
+  }
+  .w12-progress-label {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700; color: #0b2b4b;
+  }
+  .w12-current {
+    background: #e6f0ff; border: 1.5px solid #b3d4ff;
+    border-radius: 1rem; padding: 1rem 1.2rem; margin-bottom: 1.2rem;
+  }
+  .w12-current h4 {
+    font-size: 0.85rem; font-weight: 700; color: #0b2b4b;
+    margin-bottom: 0.6rem; text-transform: uppercase;
+  }
+  .w12-action-row {
+    display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.45rem;
+  }
+  .w12-action-num {
+    background: #0b2b4b; color: white; width: 1.4rem; height: 1.4rem;
+    border-radius: 50%; display: flex; align-items: center;
+    justify-content: center; font-size: 0.72rem; font-weight: 600;
+    flex-shrink: 0;
+  }
+  .w12-action-row input {
+    flex: 1; border: 1.5px solid #cfe0f8; border-radius: 0.6rem;
+    padding: 0.5rem 0.7rem; font-family: inherit; font-size: 0.85rem;
+    background: white;
+  }
+  .w12-action-row input:focus {
+    outline: none; border-color: #3b7de0;
+    box-shadow: 0 0 0 3px rgba(59,125,224,0.12);
+  }
+
+  .footnote {
+    margin-top: 1.5rem; font-size: 0.82rem; color: #577a9c;
+    text-align: center; border-top: 1px dashed #cddff5; padding-top: 1rem;
+  }
+
+  @media (max-width: 900px) {
+    .harada-grid { gap: 3px; }
+    .cell { padding: 0.35rem 0.3rem; font-size: 0.7rem; }
+    .container { padding: 1.5rem 1rem; }
+    .tab-btn { font-size: 0.78rem; padding: 0.45rem 0.8rem; }
+    .descartes-grid, .eisenhower-grid { grid-template-columns: 1fr; }
+    .wheel-layout { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🗺️ Интерактивные методы планирования</h1>
+  <div class="subhead">Каждый инструмент можно заполнять прямо здесь. Данные сохраняются автоматически.</div>
+
+  <!-- ===== Вкладки ===== -->
+  <div class="tabs-nav" role="tablist">
+    <button class="tab-btn active" data-tab="harada" role="tab">Таблица Харады</button>
+    <button class="tab-btn" data-tab="descartes" role="tab">Квадрат Декарта</button>
+    <button class="tab-btn" data-tab="smart" role="tab">SMART</button>
+    <button class="tab-btn" data-tab="eisenhower" role="tab">Эйзенхауэр</button>
+    <button class="tab-btn" data-tab="wheel" role="tab">Колесо баланса</button>
+    <button class="tab-btn" data-tab="okr" role="tab">OKR</button>
+    <button class="tab-btn" data-tab="mandala" role="tab">64 клетки</button>
+    <button class="tab-btn" data-tab="w12" role="tab">12 недель в году</button>
+  </div>
+
+  <!-- ===== 1. Таблица Харады ===== -->
+  <div class="tab-panel active" id="panel-harada">
+    <div class="legend">
+      <div class="legend-item"><span class="legend-color health"></span> Здоровье</div>
+      <div class="legend-item"><span class="legend-color career"></span> Карьера</div>
+      <div class="legend-item"><span class="legend-color finance"></span> Финансы</div>
+      <div class="legend-item"><span class="legend-color relationships"></span> Отношения</div>
+      <div class="legend-item"><span class="legend-color growth"></span> Развитие</div>
+      <div class="legend-item"><span class="legend-color leisure"></span> Отдых</div>
+      <div class="legend-item"><span class="legend-color social"></span> Окружение</div>
+    </div>
+    <div class="harada-grid" id="haradaGrid"></div>
+    <div class="footnote">✏️ Кликните в ячейку и введите план.</div>
+  </div>
+
+  <!-- ===== 2. Квадрат Декарта ===== -->
+  <div class="tab-panel" id="panel-descartes">
+    <div class="method-header">
+      <h2>Квадрат Декарта</h2>
+      <span class="method-badge">Принятие решений</span>
+    </div>
+    <div class="method-desc">
+      Опишите решение и ответьте на четыре вопроса. Чем больше пунктов — тем яснее картина.
+    </div>
+    <div class="field-group">
+      <label>Какое решение вы принимаете?</label>
+      <textarea id="decartesDecision" placeholder="Например: сменить работу..."></textarea>
+    </div>
+    <div class="descartes-grid">
+      <div class="descartes-card plus">
+        <h4>✅ Что будет, если ДА?</h4>
+        <textarea id="decartes1" placeholder="Плюсы от реализации..."></textarea>
+      </div>
+      <div class="descartes-card plus">
+        <h4>✅ Что будет, если НЕТ?</h4>
+        <textarea id="decartes2" placeholder="Плюсы от сохранения текущего..."></textarea>
+      </div>
+      <div class="descartes-card minus">
+        <h4>❌ Чего НЕ будет, если ДА?</h4>
+        <textarea id="decartes3" placeholder="Минусы от реализации..."></textarea>
+      </div>
+      <div class="descartes-card minus">
+        <h4>❌ Чего НЕ будет, если НЕТ?</h4>
+        <textarea id="decartes4" placeholder="Минусы от отказа..."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 3. SMART ===== -->
+  <div class="tab-panel" id="panel-smart">
+    <div class="method-header">
+      <h2>SMART-цели</h2>
+      <span class="method-badge">Проверка качества</span>
+    </div>
+    <div class="method-desc">
+      Заполните пять полей. Индикаторы справа покажут, какие критерии уже раскрыты.
+    </div>
+    <div class="smart-criteria" id="smartCriteria">
+      <div class="smart-badge" data-key="s"><span class="dot"></span>S — Specific</div>
+      <div class="smart-badge" data-key="m"><span class="dot"></span>M — Measurable</div>
+      <div class="smart-badge" data-key="a"><span class="dot"></span>A — Achievable</div>
+      <div class="smart-badge" data-key="r"><span class="dot"></span>R — Relevant</div>
+      <div class="smart-badge" data-key="t"><span class="dot"></span>T — Time-bound</div>
+    </div>
+    <div class="field-group">
+      <label>S — Конкретная (кто, что, где, когда)</label>
+      <textarea id="smartS" placeholder="Например: накопить на первоначальный взнос..."></textarea>
+    </div>
+    <div class="field-group">
+      <label>M — Измеримая (цифры, метрики)</label>
+      <textarea id="smartM" placeholder="Например: 500 000 рублей..."></textarea>
+    </div>
+    <div class="field-group">
+      <label>A — Достижимая (ресурсы, план)</label>
+      <textarea id="smartA" placeholder="Например: откладывать 15 000 руб./мес..."></textarea>
+    </div>
+    <div class="field-group">
+      <label>R — Значимая (зачем это вам)</label>
+      <textarea id="smartR" placeholder="Например: своё жильё, независимость..."></textarea>
+    </div>
+    <div class="field-group">
+      <label>T — Ограниченная во времени (срок)</label>
+      <textarea id="smartT" placeholder="Например: до 31 декабря 2025 года..."></textarea>
+    </div>
+    <div class="smart-result" id="smartResult">Заполните поля, чтобы увидеть прогресс.</div>
+  </div>
+
+  <!-- ===== 4. Матрица Эйзенхауэра ===== -->
+  <div class="tab-panel" id="panel-eisenhower">
+    <div class="method-header">
+      <h2>Матрица Эйзенхауэра</h2>
+      <span class="method-badge">Приоритеты</span>
+    </div>
+    <div class="method-desc">
+      Добавляйте задачи в нужный квадрант. Нажмите «+», чтобы добавить.
+    </div>
+    <div class="eisenhower-grid">
+      <div class="eisenhower-quadrant important-urgent" data-quad="1">
+        <h4>🔥 Важно + Срочно</h4>
+        <ul class="task-list" id="list1"></ul>
+        <div class="add-task-row">
+          <input type="text" placeholder="Новая задача..." id="input1">
+          <button data-add="1">+</button>
+        </div>
+      </div>
+      <div class="eisenhower-quadrant important-noturgent" data-quad="2">
+        <h4>🌱 Важно + Не срочно</h4>
+        <ul class="task-list" id="list2"></ul>
+        <div class="add-task-row">
+          <input type="text" placeholder="Новая задача..." id="input2">
+          <button data-add="2">+</button>
+        </div>
+      </div>
+      <div class="eisenhower-quadrant notimportant-urgent" data-quad="3">
+        <h4>⚡ Не важно + Срочно</h4>
+        <ul class="task-list" id="list3"></ul>
+        <div class="add-task-row">
+          <input type="text" placeholder="Новая задача..." id="input3">
+          <button data-add="3">+</button>
+        </div>
+      </div>
+      <div class="eisenhower-quadrant notimportant-noturgent" data-quad="4">
+        <h4>🗑️ Не важно + Не срочно</h4>
+        <ul class="task-list" id="list4"></ul>
+        <div class="add-task-row">
+          <input type="text" placeholder="Новая задача..." id="input4">
+          <button data-add="4">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 5. Колесо баланса ===== -->
+  <div class="tab-panel" id="panel-wheel">
+    <div class="method-header">
+      <h2>Колесо жизненного баланса</h2>
+      <span class="method-badge">Оценка 0–10</span>
+    </div>
+    <div class="method-desc">
+      Двигайте ползунки. Диаграмма обновляется в реальном времени.
+    </div>
+    <div class="wheel-layout">
+      <div class="wheel-sliders" id="wheelSliders"></div>
+      <div>
+        <svg id="wheelSvg" viewBox="0 0 400 400"></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 6. OKR ===== -->
+  <div class="tab-panel" id="panel-okr">
+    <div class="method-header">
+      <h2>OKR</h2>
+      <span class="method-badge">Цели и ключевые результаты</span>
+    </div>
+    <div class="method-desc">
+      Заполните цель и три ключевых результата. Ниже — инициативы.
+    </div>
+    <div class="field-group">
+      <label>🎯 Цель (Objective)</label>
+      <textarea id="okrObjective" placeholder="Например: запустить новый продукт..."></textarea>
+    </div>
+    <div class="field-group">
+      <label>📊 Ключевые результаты (Key Results)</label>
+      <div class="okr-kr-row">
+        <span class="kr-num">1</span>
+        <input type="text" id="okrKR1" placeholder="Например: 10 000 пользователей...">
+      </div>
+      <div class="okr-kr-row">
+        <span class="kr-num">2</span>
+        <input type="text" id="okrKR2" placeholder="Например: NPS 40+...">
+      </div>
+      <div class="okr-kr-row">
+        <span class="kr-num">3</span>
+        <input type="text" id="okrKR3" placeholder="Например: 5 партнёрств...">
+      </div>
+    </div>
+    <div class="field-group">
+      <label>🛠️ Инициативы (что вы будете делать)</label>
+      <textarea id="okrInitiatives" placeholder="Например: маркетинговая кампания, онбординг..."></textarea>
+    </div>
+  </div>
+
+  <!-- ===== 7. Метод 64 клеток ===== -->
+  <div class="tab-panel" id="panel-mandala">
+    <div class="method-header">
+      <h2>Метод 64 клеток</h2>
+      <span class="method-badge">Мандала</span>
+    </div>
+    <div class="method-desc">
+      В центре — главная цель. Вокруг — 8 направлений. Кликните по ячейке, чтобы ввести текст (появится подсказка).
+    </div>
+    <div class="mandala-outer" id="mandalaOuter"></div>
+  </div>
+
+  <!-- ===== 8. 12 недель в году ===== -->
+  <div class="tab-panel" id="panel-w12">
+    <div class="method-header">
+      <h2>12 недель в году</h2>
+      <span class="method-badge">Квартальное планирование</span>
+    </div>
+    <div class="method-desc">
+      Метод Брайана Морана и Майкла Леннингтона: год — это 4 квартала по 12 недель.
+      Задайте годовую цель, распишите 12 недель и отмечайте выполнение. Каждую неделю — 3 приоритетных действия.
+    </div>
+
+    <div class="field-group">
+      <label>🎯 Годовая цель</label>
+      <textarea id="w12Goal" placeholder="Например: запустить онлайн-школу и выйти на 300 000 руб./мес..."></textarea>
+    </div>
+
+    <div class="w12-current">
+      <h4>📌 Текущая неделя — 3 приоритетных действия</h4>
+      <div class="w12-action-row">
+        <span class="w12-action-num">1</span>
+        <input type="text" id="w12Action1" placeholder="Первое действие...">
+      </div>
+      <div class="w12-action-row">
+        <span class="w12-action-num">2</span>
+        <input type="text" id="w12Action2" placeholder="Второе действие...">
+      </div>
+      <div class="w12-action-row">
+        <span class="w12-action-num">3</span>
+        <input type="text" id="w12Action3" placeholder="Третье действие...">
+      </div>
+    </div>
+
+    <div class="w12-progress-wrap">
+      <div class="w12-progress-bar" id="w12ProgressBar"></div>
+      <div class="w12-progress-label" id="w12ProgressLabel">0 / 12 недель</div>
+    </div>
+
+    <table class="w12-week-table">
+      <thead>
+        <tr>
+          <th>Нед.</th>
+          <th>Фокус-задача</th>
+          <th>Ключевой результат</th>
+          <th>Готово</th>
+        </tr>
+      </thead>
+      <tbody id="w12TableBody"></tbody>
+    </table>
+
+    <div class="field-group">
+      <label>📝 Итог квартала (рефлексия после 12 недель)</label>
+      <textarea id="w12Reflection" placeholder="Что получилось? Что изменить в следующем квартале?"></textarea>
+    </div>
+  </div>
+
+  <div class="footnote">
+    <i>💾 Все введённые данные сохраняются в вашем браузере (localStorage).</i>
+  </div>
+</div>
+
+<script>
+(function() {
+  const LS = {
+    get: (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+    set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
+  };
+
+  /* ===================== 1. Вкладки ===================== */
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      const panel = document.getElementById('panel-' + target);
+      if (panel) panel.classList.add('active');
+    });
+  });
+
+  /* ===================== 2. Таблица Харады ===================== */
+  const grid = document.getElementById('haradaGrid');
+  if (grid) {
+    const sphereClasses = { health:'health', career:'career', finance:'finance', relationships:'relationships', growth:'growth', leisure:'leisure', social:'social' };
+    const savedHarada = LS.get('harada', {});
+
+    for (let row = 1; row <= 9; row++) {
+      for (let col = 1; col <= 9; col++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        const isCenter = (row === 5 && col === 5);
+        let sphere = null, label = '';
+        if (row <= 4 && col <= 4) { sphere = sphereClasses.health; label = 'Здоровье'; }
+        else if (row <= 4 && col >= 6) { sphere = sphereClasses.career; label = 'Карьера'; }
+        else if (row >= 6 && col <= 4) { sphere = sphereClasses.finance; label = 'Финансы'; }
+        else if (row >= 6 && col >= 6) { sphere = sphereClasses.relationships; label = 'Отношения'; }
+        else if (row <= 4 && col === 5) { sphere = sphereClasses.growth; label = 'Развитие'; }
+        else if (row >= 6 && col === 5) { sphere = sphereClasses.leisure; label = 'Отдых'; }
+        else if (row === 5 && col <= 4) { sphere = sphereClasses.social; label = 'Окружение'; }
+        else if (row === 5 && col >= 6) { sphere = sphereClasses.relationships; label = 'Отношения'; }
+        else if (!isCenter) { sphere = sphereClasses.growth; label = 'Развитие'; }
+
+        if (isCenter) cell.classList.add('cell-center');
+        else if (sphere) cell.classList.add(sphere);
+
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'cell-label';
+        labelSpan.textContent = isCenter ? '🎯 ГЛАВНАЯ ЦЕЛЬ' : label;
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'cell-content';
+        contentDiv.contentEditable = 'true';
+        const key = `h-${row}-${col}`;
+        contentDiv.textContent = savedHarada[key] || (isCenter ? 'Моя миссия...' : '');
+
+        contentDiv.addEventListener('input', () => {
+          savedHarada[key] = contentDiv.textContent;
+          LS.set('harada', savedHarada);
+        });
+        contentDiv.addEventListener('paste', e => {
+          e.preventDefault();
+          const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+          document.execCommand('insertText', false, text);
+        });
+
+        cell.appendChild(labelSpan);
+        cell.appendChild(contentDiv);
+        grid.appendChild(cell);
+      }
+    }
+  }
+
+  /* ===================== 3. Квадрат Декарта ===================== */
+  const decartesFields = ['decartesDecision','decartes1','decartes2','decartes3','decartes4'];
+  const savedDescartes = LS.get('descartes', {});
+  decartesFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = savedDescartes[id] || '';
+    el.addEventListener('input', () => {
+      savedDescartes[id] = el.value;
+      LS.set('descartes', savedDescartes);
+    });
+  });
+
+  /* ===================== 4. SMART ===================== */
+  const smartFields = { s: 'smartS', m: 'smartM', a: 'smartA', r: 'smartR', t: 'smartT' };
+  const savedSmart = LS.get('smart', {});
+  const smartBadges = document.querySelectorAll('#smartCriteria .smart-badge');
+  const smartResult = document.getElementById('smartResult');
+
+  function updateSmartProgress() {
+    let filled = 0;
+    smartBadges.forEach(badge => {
+      const key = badge.dataset.key;
+      const el = document.getElementById(smartFields[key]);
+      const hasText = el && el.value.trim().length > 0;
+      badge.classList.toggle('ok', hasText);
+      if (hasText) filled++;
+    });
+    if (filled === 5) {
+      smartResult.textContent = '✅ Цель соответствует всем критериям SMART!';
+      smartResult.classList.add('complete');
+    } else {
+      smartResult.textContent = `Заполнено критериев: ${filled} из 5. Доработайте остальные.`;
+      smartResult.classList.remove('complete');
+    }
+  }
+
+  Object.entries(smartFields).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = savedSmart[key] || '';
+    el.addEventListener('input', () => {
+      savedSmart[key] = el.value;
+      LS.set('smart', savedSmart);
+      updateSmartProgress();
+    });
+  });
+  updateSmartProgress();
+
+  /* ===================== 5. Матрица Эйзенхауэра ===================== */
+  const savedEisenhower = LS.get('eisenhower', { 1: [], 2: [], 3: [], 4: [] });
+  const eisenhowerLists = {
+    1: document.getElementById('list1'), 2: document.getElementById('list2'),
+    3: document.getElementById('list3'), 4: document.getElementById('list4')
+  };
+  const eisenhowerInputs = {
+    1: document.getElementById('input1'), 2: document.getElementById('input2'),
+    3: document.getElementById('input3'), 4: document.getElementById('input4')
+  };
+
+  function renderEisenhower() {
+    Object.keys(eisenhowerLists).forEach(q => {
+      const list = eisenhowerLists[q];
+      list.innerHTML = '';
+      (savedEisenhower[q] || []).forEach((task, idx) => {
+        const li = document.createElement('li');
+        const span = document.createElement('span');
+        span.textContent = task;
+        const btn = document.createElement('button');
+        btn.textContent = '×';
+        btn.title = 'Удалить';
+        btn.addEventListener('click', () => {
+          savedEisenhower[q].splice(idx, 1);
+          LS.set('eisenhower', savedEisenhower);
+          renderEisenhower();
+        });
+        li.appendChild(span);
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    });
+  }
+
+  document.querySelectorAll('.add-task-row button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const q = btn.dataset.add;
+      const input = eisenhowerInputs[q];
+      const val = input.value.trim();
+      if (!val) return;
+      if (!savedEisenhower[q]) savedEisenhower[q] = [];
+      savedEisenhower[q].push(val);
+      LS.set('eisenhower', savedEisenhower);
+      input.value = '';
+      renderEisenhower();
+    });
+  });
+  document.querySelectorAll('.add-task-row input').forEach(input => {
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        input.parentElement.querySelector('button').click();
+      }
+    });
+  });
+  renderEisenhower();
+
+  /* ===================== 6. Колесо баланса ===================== */
+  const wheelSpheres = [
+    { key: 'career', label: 'Карьера' }, { key: 'finance', label: 'Финансы' },
+    { key: 'health', label: 'Здоровье' }, { key: 'friends', label: 'Друзья' },
+    { key: 'family', label: 'Семья' }, { key: 'growth', label: 'Рост' },
+    { key: 'leisure', label: 'Отдых' }, { key: 'conditions', label: 'Условия' }
+  ];
+  const savedWheel = LS.get('wheel', {});
+  wheelSpheres.forEach(s => { if (savedWheel[s.key] === undefined) savedWheel[s.key] = 5; });
+
+  const wheelSliders = document.getElementById('wheelSliders');
+  const wheelSvg = document.getElementById('wheelSvg');
+
+  function drawWheel() {
+    const size = 400, cx = 200, cy = 200, maxR = 160, minR = 20;
+    const N = wheelSpheres.length;
+    let html = '';
+    for (let level = 0; level <= 10; level += 2) {
+      const r = minR + (maxR - minR) * level / 10;
+      html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#e2ecfe" stroke-width="1"/>`;
+    }
+    for (let i = 0; i < N; i++) {
+      const angle = (Math.PI * 2 * i / N) - Math.PI / 2;
+      const x2 = cx + maxR * Math.cos(angle);
+      const y2 = cy + maxR * Math.sin(angle);
+      html += `<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="#d9e9fc" stroke-width="1"/>`;
+    }
+    const points = wheelSpheres.map((s, i) => {
+      const v = savedWheel[s.key];
+      const r = minR + (maxR - minR) * v / 10;
+      const angle = (Math.PI * 2 * i / N) - Math.PI / 2;
+      return `${cx + r * Math.cos(angle)},${cy + r * Math.sin(angle)}`;
+    }).join(' ');
+    html += `<polygon points="${points}" fill="rgba(59,125,224,0.25)" stroke="#3b7de0" stroke-width="2"/>`;
+    wheelSpheres.forEach((s, i) => {
+      const v = savedWheel[s.key];
+      const r = minR + (maxR - minR) * v / 10;
+      const angle = (Math.PI * 2 * i / N) - Math.PI / 2;
+      const px = cx + r * Math.cos(angle);
+      const py = cy + r * Math.sin(angle);
+      html += `<circle cx="${px}" cy="${py}" r="5" fill="#3b7de0"/>`;
+      const lx = cx + (maxR + 24) * Math.cos(angle);
+      const ly = cy + (maxR + 24) * Math.sin(angle);
+      html += `<text x="${lx}" y="${ly}" font-size="11" font-weight="600" fill="#1e3b5c" text-anchor="middle" dominant-baseline="middle">${s.label}</text>`;
+    });
+    wheelSvg.innerHTML = html;
+  }
+
+  wheelSpheres.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'wheel-slider-row';
+    row.innerHTML = `
+      <label>${s.label}</label>
+      <input type="range" min="0" max="10" step="1" value="${savedWheel[s.key]}" data-key="${s.key}">
+      <span class="val">${savedWheel[s.key]}</span>
+    `;
+    const input = row.querySelector('input');
+    const val = row.querySelector('.val');
+    input.addEventListener('input', () => {
+      savedWheel[s.key] = Number(input.value);
+      val.textContent = input.value;
+      LS.set('wheel', savedWheel);
+      drawWheel();
+    });
+    wheelSliders.appendChild(row);
+  });
+  drawWheel();
+
+  /* ===================== 7. OKR ===================== */
+  const okrFields = ['okrObjective','okrKR1','okrKR2','okrKR3','okrInitiatives'];
+  const savedOkr = LS.get('okr', {});
+  okrFields.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.value = savedOkr[id] || '';
+    el.addEventListener('input', () => {
+      savedOkr[id] = el.value;
+      LS.set('okr', savedOkr);
+    });
+  });
+
+  /* ===================== 8. Метод 64 клеток ===================== */
+  const mandalaOuter = document.getElementById('mandalaOuter');
+  const savedMandala = LS.get('mandala', {});
+  const mandalaLabels = [
+    'Навыки', 'Физическая форма', 'Дисциплина', 'Мышление',
+    'Отношения', 'Финансы', 'Здоровье', 'Отдых'
+  ];
+  for (let boxIdx = 0; boxIdx < 9; boxIdx++) {
+    const box = document.createElement('div');
+    box.className = 'mandala-box';
+    const isCenterBox = boxIdx === 4;
+    if (isCenterBox) box.classList.add('center-box');
+
+    for (let cellIdx = 0; cellIdx < 9; cellIdx++) {
+      const cell = document.createElement('div');
+      cell.className = 'mandala-cell';
+      const isCenterCell = cellIdx === 4;
+      if (isCenterBox && isCenterCell) {
+        cell.classList.add('center-goal');
+        cell.textContent = savedMandala['goal'] || 'Цель';
+        cell.dataset.key = 'goal';
+      } else {
+        let key;
+        if (isCenterBox) {
+          key = `dir-${cellIdx}`;
+          cell.textContent = savedMandala[key] || (mandalaLabels[cellIdx] || '');
+        } else {
+          key = `act-${boxIdx}-${cellIdx}`;
+          cell.textContent = savedMandala[key] || '';
+        }
+        cell.dataset.key = key;
+      }
+      cell.addEventListener('click', () => {
+        const key = cell.dataset.key;
+        const current = savedMandala[key] || cell.textContent;
+        const val = prompt('Введите текст:', current);
+        if (val !== null) {
+          savedMandala[key] = val;
+          LS.set('mandala', savedMandala);
+          cell.textContent = val || '';
+        }
+      });
+      box.appendChild(cell);
+    }
+    mandalaOuter.appendChild(box);
+  }
+
+  /* ===================== 9. 12 недель в году ===================== */
+  const savedW12 = LS.get('w12', { goal: '', actions: ['', '', ''], weeks: [], reflection: '' });
+  if (!savedW12.weeks) savedW12.weeks = [];
+  if (!savedW12.actions) savedW12.actions = ['', '', ''];
+
+  // Годовая цель
+  const w12GoalEl = document.getElementById('w12Goal');
+  w12GoalEl.value = savedW12.goal || '';
+  w12GoalEl.addEventListener('input', () => {
+    savedW12.goal = w12GoalEl.value;
+    LS.set('w12', savedW12);
+  });
+
+  // 3 приоритетных действия
+  ['w12Action1', 'w12Action2', 'w12Action3'].forEach((id, idx) => {
+    const el = document.getElementById(id);
+    el.value = savedW12.actions[idx] || '';
+    el.addEventListener('input', () => {
+      savedW12.actions[idx] = el.value;
+      LS.set('w12', savedW12);
+    });
+  });
+
+  // Таблица 12 недель
+  const w12TableBody = document.getElementById('w12TableBody');
+  const w12ProgressBar = document.getElementById('w12ProgressBar');
+  const w12ProgressLabel = document.getElementById('w12ProgressLabel');
+
+  function updateW12Progress() {
+    const done = savedW12.weeks.filter(w => w && w.done).length;
+    const total = 12;
+    const percent = (done / total) * 100;
+    w12ProgressBar.style.width = percent + '%';
+    w12ProgressLabel.textContent = `${done} / ${total} недель`;
+  }
+
+  function renderW12Table() {
+    w12TableBody.innerHTML = '';
+    for (let i = 0; i < 12; i++) {
+      if (!savedW12.weeks[i]) {
+        savedW12.weeks[i] = { focus: '', result: '', done: false };
+      }
+      const w = savedW12.weeks[i];
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td><input type="text" data-field="focus" data-week="${i}" placeholder="Фокус недели..."></td>
+        <td><input type="text" data-field="result" data-week="${i}" placeholder="Ключевой результат..."></td>
+        <td><input type="checkbox" class="w12-check" data-field="done" data-week="${i}"></td>
+      `;
+      const focusInput = tr.querySelector('[data-field="focus"]');
+      const resultInput = tr.querySelector('[data-field="result"]');
+      const doneCheck = tr.querySelector('[data-field="done"]');
+
+      focusInput.value = w.focus || '';
+      resultInput.value = w.result || '';
+      doneCheck.checked = !!w.done;
+
+      focusInput.addEventListener('input', () => {
+        savedW12.weeks[i].focus = focusInput.value;
+        LS.set('w12', savedW12);
+      });
+      resultInput.addEventListener('input', () => {
+        savedW12.weeks[i].result = resultInput.value;
+        LS.set('w12', savedW12);
+      });
+      doneCheck.addEventListener('change', () => {
+        savedW12.weeks[i].done = doneCheck.checked;
+        LS.set('w12', savedW12);
+        updateW12Progress();
+      });
+
+      w12TableBody.appendChild(tr);
+    }
+    updateW12Progress();
+  }
+
+  renderW12Table();
+
+  // Рефлексия
+  const w12ReflectionEl = document.getElementById('w12Reflection');
+  w12ReflectionEl.value = savedW12.reflection || '';
+  w12ReflectionEl.addEventListener('input', () => {
+    savedW12.reflection = w12ReflectionEl.value;
+    LS.set('w12', savedW12);
+  });
+
+  console.log('Все интерактивные инструменты загружены (включая 12 недель в году).');
+})();
+</script>
+</body>
+</html>
